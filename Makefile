@@ -3,13 +3,7 @@
 
 GO ?= go
 TIMEOUT ?= 120
-TOOLS_DIR := $(CURDIR)/.tools
-GOEXE := $(shell $(GO) env GOEXE)
-
-# renovate: datasource=go depName=github.com/golangci/golangci-lint/v2
-GOLANGCI_LINT_VERSION := v2.15.0
-
-GOLANGCI_LINT := $(TOOLS_DIR)/golangci-lint$(GOEXE)
+GOLANGCI_LINT := GOWORK=off $(GO) tool -modfile=internal/tools/go.mod golangci-lint
 
 .DEFAULT_GOAL := check
 
@@ -19,18 +13,11 @@ GOLANGCI_LINT := $(TOOLS_DIR)/golangci-lint$(GOEXE)
 check: fmt-check tidy-check lint test install-check
 precommit ci: check
 
-$(TOOLS_DIR):
-	mkdir -p "$@"
+tools:
+	$(GOLANGCI_LINT) version
 
-$(GOLANGCI_LINT): Makefile | $(TOOLS_DIR)
-	GOBIN="$(TOOLS_DIR)" $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-
-tools: $(GOLANGCI_LINT)
-
-fix: $(GOLANGCI_LINT)
-	$(GO) fmt ./...
-	$(GO) mod tidy
-	"$(GOLANGCI_LINT)" run --fix
+fix: fmt tidy
+	$(GOLANGCI_LINT) run --fix
 
 fmt:
 	$(GO) fmt ./...
@@ -41,15 +28,17 @@ fmt-check:
 
 tidy:
 	$(GO) mod tidy
+	$(GO) -C internal/tools mod tidy
 
 tidy-check:
 	$(GO) mod tidy -diff
+	$(GO) -C internal/tools mod tidy -diff
 
 build:
 	$(GO) build ./cmd/...
 
-lint: tools
-	"$(GOLANGCI_LINT)" run
+lint:
+	$(GOLANGCI_LINT) run
 
 test:
 	$(GO) test -timeout $(TIMEOUT)s $(ARGS) ./...

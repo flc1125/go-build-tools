@@ -17,8 +17,10 @@ Run these commands from the repository root.
 | `make check` | Check formatting, dependencies, static analysis, tests, and versioned installation. |
 | `make test-race` | Run the tests with the race detector. |
 
-The Makefile pins third-party check tools and installs them into `.tools/`.
-CI runs the same checks and the race tests on Linux and Windows.
+The [tools module](./internal/tools/go.mod) pins GolangCI-Lint. The Makefile
+runs it from the repository root with `go tool`. `make tidy` updates both
+module manifests. CI runs the same checks and the race tests on Linux and
+Windows.
 
 ### Installation checks
 
