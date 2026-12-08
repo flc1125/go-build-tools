@@ -10,6 +10,13 @@ links use the root tag; each CLI module has a matching module-prefixed tag.
 
 ## [Unreleased]
 
+- Consolidate the three commands into one module. The install paths now use
+  `github.com/flc1125/go-build-tools/cmd/<command>`.
+- Make `multimod prerelease` preview file updates by default. Use `--apply` to
+  update the working tree, then run dependency checks and commit separately.
+- Fix `crosslink` replacement paths for modules whose paths differ from their
+  directories, and report parse and write failures as command errors.
+
 ## [0.1.0] - 2026-10-14
 
 Initial release of `go-build-tools`.

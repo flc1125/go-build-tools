@@ -5,94 +5,58 @@ Reusable build tools for Go projects.
 This repository provides `crosslink`, `multimod`, and `gotmpl` under the
 `github.com/flc1125/go-build-tools` module path.
 
-The shared root module and all three CLI modules use the same release version.
+The three commands ship in one Go module and share a release tag.
 
 See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 
 ## Tools
 
-### [`crosslink`](./crosslink/README.md)
+### [`crosslink`](./docs/crosslink.md)
 
 Adds local `replace` directives for dependencies between Go modules in one
 repository. It also removes unused replacements, manages `go.work`, and
 generates a dependency-aware order for `go mod tidy`.
 
-### [`multimod`](./multimod/README.md)
+### [`multimod`](./docs/multimod.md)
 
 Checks version configuration and prepares releases for sets of Go modules in
 one repository.
 
-### [`gotmpl`](./gotmpl/README.md)
+### [`gotmpl`](./docs/gotmpl.md)
 
 Generates files from Go templates and JSON data.
 
 ## Installation
 
-The modules require Go 1.26.0 or newer. Use the latest patch release of Go 1.26
+The tools require Go 1.26.0 or newer. Use the latest patch release of Go 1.26
 or 1.27 for development and security checks.
 
-Install the tools from any directory:
+Once the `cmd/` packages are released, install them from any directory.
 
 ```sh
-go install github.com/flc1125/go-build-tools/crosslink@latest
-go install github.com/flc1125/go-build-tools/multimod@latest
-go install github.com/flc1125/go-build-tools/gotmpl@latest
+go install github.com/flc1125/go-build-tools/cmd/crosslink@latest
+go install github.com/flc1125/go-build-tools/cmd/multimod@latest
+go install github.com/flc1125/go-build-tools/cmd/gotmpl@latest
 ```
 
-Use a specific version, such as `@v0.1.0`, instead of `@latest` to pin an
-available release. Go installs the executables in `GOBIN`, or in the first
-`GOPATH` entry's `bin` directory when `GOBIN` is empty.
+Use the tag of a published release in place of `@latest` to pin it. Go installs
+the executables in `GOBIN`, or in the first `GOPATH` entry's `bin` directory
+when `GOBIN` is empty.
 
 Add the installation directory to your `PATH`.
 
 ### Source installation
 
-Use a workspace when you want to install the local source, including local
-changes to the shared internal packages.
+Install the current checkout from the repository root.
 
-1. Clone this repository:
-
-   ```sh
-   git clone https://github.com/flc1125/go-build-tools.git
-   ```
-
-2. Enter the repository directory:
-
-   ```sh
-   cd go-build-tools
-   ```
-
-3. Create the local workspace:
-
-   ```sh
-   make gowork
-   ```
-
-4. Install the tools from the repository root:
-
-   ```sh
-   go install github.com/flc1125/go-build-tools/crosslink
-   go install github.com/flc1125/go-build-tools/multimod
-   go install github.com/flc1125/go-build-tools/gotmpl
-   ```
-
-Do not add a version suffix for source installation. A versioned install uses
-published source instead of your local changes.
+```sh
+go install ./cmd/...
+```
 
 ## Development
 
-This is a multi-module Go repository. Run local checks from the repository
-root:
-
-```sh
-make precommit
-```
-
-This command can change source files, documentation, and dependency files.
-It also creates or updates the ignored `go.work` file for local dependencies.
-CI checks the latest patch releases of Go 1.26 and 1.27 on Linux and Windows.
-[`internal/tools/go.mod`](./internal/tools/go.mod) specifies the development
-tool versions.
+Run the tests with `go test ./...` and the full checks with `make check`.
+CI checks Go 1.26 and 1.27 on Linux and Windows.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for development commands.
 See [RELEASING.md](./RELEASING.md) for this repository's release process.

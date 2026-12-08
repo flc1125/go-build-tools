@@ -46,16 +46,16 @@ func run(goBinary string) error {
 	defer func() { _ = os.RemoveAll(tmp) }()
 
 	proxy := filepath.Join(tmp, "proxy")
-	paths, err := createProxy(root, proxy)
+	modulePath, err := writeModule(root, proxy)
 	if err != nil {
 		return err
 	}
-	env, err := installEnvironment(goBinary, tmp, proxy, paths)
+	env, err := installEnvironment(goBinary, tmp, proxy, modulePath)
 	if err != nil {
 		return err
 	}
-	// The root module supplies shared packages; only CLI modules are installable.
-	for _, path := range paths[1:] {
+	for _, name := range []string{"crosslink", "gotmpl", "multimod"} {
+		path := modulePath + "/cmd/" + name
 		fmt.Printf("Checking go install %s@latest\n", path)
 		cmd := exec.Command(goBinary, "install", "-modcacherw", path+"@latest")
 		cmd.Dir = tmp
@@ -67,7 +67,7 @@ func run(goBinary string) error {
 	return nil
 }
 
-func installEnvironment(goBinary, tmp, proxy string, paths []string) ([]string, error) {
+func installEnvironment(goBinary, tmp, proxy, modulePath string) ([]string, error) {
 	cmd := exec.Command(goBinary, "env", "-json", "GOPROXY", "GOMODCACHE", "GONOSUMDB")
 	output, err := cmd.Output()
 	if err != nil {
@@ -78,7 +78,7 @@ func installEnvironment(goBinary, tmp, proxy string, paths []string) ([]string, 
 		return nil, err
 	}
 	proxies := []string{fileURL(proxy), fileURL(filepath.Join(settings["GOMODCACHE"], "cache", "download")), settings["GOPROXY"]}
-	noSumDB := append([]string{}, paths...)
+	noSumDB := []string{modulePath}
 	if settings["GONOSUMDB"] != "" {
 		noSumDB = append(noSumDB, settings["GONOSUMDB"])
 	}
@@ -100,66 +100,16 @@ func fileURL(path string) string {
 	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
-func createProxy(root, proxy string) ([]string, error) {
+func writeModule(root, proxy string) (string, error) {
 	gomod, err := os.ReadFile(filepath.Join(root, "go.mod"))
-	if err != nil {
-		return nil, err
-	}
-	rootPath := modfile.ModulePath(gomod)
-	dirs := []string{"crosslink", "gotmpl", "multimod"}
-	version, err := requiredRootVersion(root, rootPath, dirs)
-	if err != nil {
-		return nil, err
-	}
-	path, err := writeModule(root, ".", proxy, version)
-	if err != nil {
-		return nil, fmt.Errorf("cannot prepare shared root module: %w", err)
-	}
-	paths := []string{path}
-	for _, dir := range dirs {
-		path, err = writeModule(root, dir, proxy, fixtureVersion)
-		if err != nil {
-			return nil, fmt.Errorf("cannot prepare %s installation: %w", dir, err)
-		}
-		paths = append(paths, path)
-	}
-	return paths, nil
-}
-
-func requiredRootVersion(root, rootPath string, dirs []string) (string, error) {
-	var version string
-	for _, dir := range dirs {
-		path := filepath.Join(root, dir, "go.mod")
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return "", err
-		}
-		f, err := modfile.Parse(path, data, nil)
-		if err != nil {
-			return "", err
-		}
-		for _, dependency := range f.Require {
-			if dependency.Mod.Path != rootPath {
-				continue
-			}
-			if version != "" && version != dependency.Mod.Version {
-				return "", fmt.Errorf("root module versions do not match: %s requires %s instead of %s", dir, dependency.Mod.Version, version)
-			}
-			version = dependency.Mod.Version
-		}
-	}
-	if version == "" {
-		return "", errors.New("CLI modules do not require the shared root module")
-	}
-	return version, nil
-}
-
-func writeModule(root, dir, proxy, version string) (string, error) {
-	gomod, err := os.ReadFile(filepath.Join(root, dir, "go.mod"))
 	if err != nil {
 		return "", err
 	}
 	path := modfile.ModulePath(gomod)
+	if path == "" {
+		return "", errors.New("go.mod does not declare a module path")
+	}
+	version := fixtureVersion
 	escaped, err := module.EscapePath(path)
 	if err != nil {
 		return "", err
@@ -190,14 +140,14 @@ func writeModule(root, dir, proxy, version string) (string, error) {
 			return "", err
 		}
 	}
-	if err = writeZip(root, dir, filepath.Join(versionDir, escapedVersion+".zip"), path, version); err != nil {
+	if err = writeZip(root, filepath.Join(versionDir, escapedVersion+".zip"), path, version); err != nil {
 		return "", err
 	}
 	return path, nil
 }
 
-func writeZip(root, dir, archivePath, modulePath, version string) error {
-	cmd := exec.Command("git", "ls-files", "-z", "--", dir)
+func writeZip(root, archivePath, modulePath, version string) error {
+	cmd := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	cmd.Dir = root
 	output, err := cmd.Output()
 	if err != nil {
@@ -205,13 +155,18 @@ func writeZip(root, dir, archivePath, modulePath, version string) error {
 	}
 	var files []modzip.File
 	for path := range strings.SplitSeq(strings.TrimSuffix(string(output), "\x00"), "\x00") {
-		if path != "" {
-			files = append(files, diskFile{
-				path:     filepath.Join(root, filepath.FromSlash(path)),
-				relative: strings.TrimPrefix(path, dir+"/"),
-			})
+		if path == "" {
+			continue
 		}
+		absolute := filepath.Join(root, filepath.FromSlash(path))
+		if _, err := os.Lstat(absolute); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		files = append(files, diskFile{path: absolute, relative: path})
 	}
+
 	archive, err := os.Create(archivePath)
 	if err != nil {
 		return err
