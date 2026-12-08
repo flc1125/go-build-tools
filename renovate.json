@@ -6,11 +6,20 @@
   ],
   "separateMajorMinor": true,
   "postUpdateOptions": [
-    "gomodTidyAll"
+    "gomodTidy"
   ],
   "constraints": {
     "go": "1.26.0"
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|\\/)Makefile$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\r?\\n[A-Z_]+_VERSION := (?<currentValue>\\S+)"
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "Group Go subrepository updates",

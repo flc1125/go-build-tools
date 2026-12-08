@@ -11,10 +11,7 @@ coverage.*
 /go.work
 go.work.sum
 
-crosslink/internal/test_data/
-!crosslink/internal/test_data/.placeholder
-
-crosslink/crosslink
-gotmpl/gotmpl
-multimod/multimod
+/cmd/crosslink/crosslink
+/cmd/gotmpl/gotmpl
+/cmd/multimod/multimod
 *.exe
