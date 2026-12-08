@@ -3,7 +3,7 @@
 ## Requirements
 
 Use Go 1.26.0 or newer, Git, and GNU Make with a POSIX-compatible shell.
-Network access is needed for uncached dependencies and vulnerability data.
+Network access is needed for uncached dependencies.
 
 ## Development
 
@@ -13,8 +13,8 @@ Run these commands from the repository root.
 | --- | --- |
 | `go test ./...` | Test all packages and commands. |
 | `go run ./cmd/crosslink --help` | Run a local command directly from source. |
-| `make fix` | Format Go files, tidy dependencies, and apply lint and spelling fixes. |
-| `make check` | Check formatting, dependencies, static analysis, spelling, vulnerabilities, tests, license headers, and versioned installation. |
+| `make fix` | Format Go files, tidy dependencies, and apply lint fixes. |
+| `make check` | Check formatting, dependencies, static analysis, tests, and versioned installation. |
 | `make test-race` | Run the tests with the race detector. |
 
 The Makefile pins third-party check tools and installs them into `.tools/`.

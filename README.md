@@ -29,7 +29,7 @@ Generates files from Go templates and JSON data.
 ## Installation
 
 The tools require Go 1.26.0 or newer. Use the latest patch release of Go 1.26
-or 1.27 for development and security checks.
+or 1.27 for development.
 
 Once the `cmd/` packages are released, install them from any directory.
 
