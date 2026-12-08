@@ -7,24 +7,12 @@ GOLANGCI_LINT := GOWORK=off $(GO) tool -modfile=internal/tools/go.mod golangci-l
 
 .DEFAULT_GOAL := check
 
-.PHONY: check precommit ci fix fmt fmt-check tidy tidy-check build lint \
-	test test-race install-check tools
+.PHONY: check fix tidy tidy-check build lint test test-race install-check
 
-check: fmt-check tidy-check lint test install-check
-precommit ci: check
+check: tidy-check lint test install-check
 
-tools:
-	$(GOLANGCI_LINT) version
-
-fix: fmt tidy
+fix: tidy
 	$(GOLANGCI_LINT) run --fix
-
-fmt:
-	$(GO) fmt ./...
-
-fmt-check:
-	@files=$$(gofmt -l cmd internal); \
-	if [ -n "$$files" ]; then echo "Unformatted Go files:"; echo "$$files"; exit 1; fi
 
 tidy:
 	$(GO) mod tidy

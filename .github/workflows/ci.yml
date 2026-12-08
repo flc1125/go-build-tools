@@ -33,7 +33,7 @@ jobs:
 
       - name: Validate
         shell: bash
-        run: make ci
+        run: make check
 
       - name: Race tests
         shell: bash
