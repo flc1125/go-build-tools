@@ -33,6 +33,8 @@ func TestVersionedInstallFromRootModule(t *testing.T) {
 		".gitignore":                "ignored.txt\n",
 		"go.mod":                    "module " + modulePath + "\n\ngo 1.26.0\n",
 		"internal/shared/shared.go": "package shared\n\nfunc Print() {}\n",
+		"internal/tools/go.mod":     "module " + modulePath + "/internal/tools\n\ngo 1.26.0\n",
+		"internal/tools/tool.go":    "package tools\n",
 		"obsolete.txt":              "will be removed\n",
 		"ignored.txt":               "not a release file\n",
 	}
