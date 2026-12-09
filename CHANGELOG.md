@@ -5,17 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-The root module and the three CLI modules share each release version. Version
-links use the root tag; each CLI module has a matching module-prefixed tag.
-
 ## [Unreleased]
 
-- Consolidate the three commands into one module. The install paths now use
-  `github.com/flc1125/go-build-tools/cmd/<command>`.
+## [0.2.0] - 2026-12-09
+
+### Changed
+
+- Publish `crosslink`, `gotmpl`, and `multimod` in one Go module under a single
+  root tag. Update install commands to use
+  `github.com/flc1125/go-build-tools/cmd/<command>@v0.2.0`.
+  ([#29](https://github.com/flc1125/go-build-tools/pull/29))
 - Make `multimod prerelease` preview file updates by default. Use `--apply` to
   update the working tree, then run dependency checks and commit separately.
+  See the [release preparation guide](./docs/multimod.md#prepare-a-release-branch).
+  ([#29](https://github.com/flc1125/go-build-tools/pull/29))
+- Use `make check` to verify module metadata, run lint and tests, and check
+  versioned installation. ([#31](https://github.com/flc1125/go-build-tools/pull/31))
+- Update `go-git` to v5.19.4. ([#30](https://github.com/flc1125/go-build-tools/pull/30))
+
+### Fixed
+
 - Fix `crosslink` replacement paths for modules whose paths differ from their
   directories, and report parse and write failures as command errors.
+  ([#29](https://github.com/flc1125/go-build-tools/pull/29))
 
 ## [0.1.0] - 2026-10-14
 
@@ -32,6 +44,7 @@ Initial release of `go-build-tools`.
 - `gotmpl` generates files from Go templates and JSON data.
   ([4567c5c](https://github.com/flc1125/go-build-tools/commit/4567c5c238660ad56d6058da9da0cd3562120d2d))
 - Shared internal packages released with the CLI modules under the same version.
+  Each CLI module had a matching module-prefixed tag.
   ([#22](https://github.com/flc1125/go-build-tools/pull/22))
 - Workspace-based local development without local `replace` directives in
   published CLI modules.
@@ -74,5 +87,6 @@ Initial release of `go-build-tools`.
 - Keep dependent module metadata tidy after automated dependency updates.
   ([#19](https://github.com/flc1125/go-build-tools/pull/19))
 
-[unreleased]: https://github.com/flc1125/go-build-tools/compare/v0.1.0...HEAD
+[unreleased]: https://github.com/flc1125/go-build-tools/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/flc1125/go-build-tools/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/flc1125/go-build-tools/releases/tag/v0.1.0

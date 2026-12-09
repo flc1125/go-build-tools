@@ -14,7 +14,8 @@ access to the release remote.
 1. Update `main` and create a release preparation branch.
 2. Move the relevant `Unreleased` entries in [CHANGELOG.md](./CHANGELOG.md) to a
    dated release section and update the version links.
-3. Run `make check` and `make test-race`.
+3. Run `make check` and `make test-race` with the latest patch release of Go 1.26
+   or 1.27.
 4. Commit the changelog and merge the release pull request.
 
 ## Tag the release
@@ -30,3 +31,14 @@ git push origin refs/tags/v0.2.0
 ```
 
 Create one GitHub release for that tag using the corresponding changelog entry.
+
+## Verify installation
+
+From outside the repository, install each command at the published tag. Replace
+`v0.2.0` in the examples with your release tag.
+
+```sh
+go install github.com/flc1125/go-build-tools/cmd/crosslink@v0.2.0
+go install github.com/flc1125/go-build-tools/cmd/gotmpl@v0.2.0
+go install github.com/flc1125/go-build-tools/cmd/multimod@v0.2.0
+```

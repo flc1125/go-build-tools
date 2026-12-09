@@ -12,7 +12,7 @@ go install github.com/flc1125/go-build-tools/cmd/crosslink@latest
 
 Run this command from any directory. See the
 [repository installation guide](../README.md#installation) for Go requirements
-and source installation with a workspace.
+and [source installation](../README.md#source-installation).
 
 ## Before you run crosslink
 
