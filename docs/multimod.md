@@ -15,7 +15,7 @@ go install github.com/flc1125/go-build-tools/cmd/multimod@latest
 
 Run this command from any directory. See the
 [repository installation guide](../README.md#installation) for Go requirements
-and source installation with a workspace.
+and [source installation](../README.md#source-installation).
 
 ## Version configuration
 
@@ -95,6 +95,10 @@ Omit `--module-set-names` to preview all module sets. The command lists the
 selected versions and files. `--apply` updates matching dependency requirements
 and version reference files. Run `go mod tidy` as a separate step using the target
 repository's development workflow.
+
+When migrating scripts from `v0.1.0`, remove `--all-module-sets`,
+`--skip-go-mod-tidy`, and `--commit-to-different-branch` from `prerelease`
+invocations. Follow the branch, apply, and commit steps above in the script.
 
 ## Preview and create release tags
 

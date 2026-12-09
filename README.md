@@ -1,37 +1,39 @@
-# go-build-tools
+<div align="center">
+
+<img src="./internal/arts/logo.png" width="300" alt="Go gopher with a toolbox">
+
+# Go Build Tools
 
 Reusable build tools for Go projects.
 
-This repository provides `crosslink`, `multimod`, and `gotmpl` under the
-`github.com/flc1125/go-build-tools` module path.
+[![CI](https://github.com/flc1125/go-build-tools/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/flc1125/go-build-tools/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/flc1125/go-build-tools)](https://github.com/flc1125/go-build-tools/releases/latest)
+[![Go 1.26 or newer](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](#installation)
+[![Apache 2.0 license](https://img.shields.io/github/license/flc1125/go-build-tools)](./LICENSE)
+
+</div>
+
+<a name="tools"></a>
+
+## 🛠️ Tools
 
 The three commands ship in one Go module and share a release tag.
 
-See [CHANGELOG.md](./CHANGELOG.md) for release notes.
+| Command | Use it to |
+| --- | --- |
+| <a name="crosslink"></a>[`crosslink`](./docs/crosslink.md) | Add and prune local `replace` directives, manage `go.work`, and order `go mod tidy` across modules by dependency. |
+| <a name="multimod"></a>[`multimod`](./docs/multimod.md) | Validate version configuration and prepare releases for sets of Go modules. |
+| <a name="gotmpl"></a>[`gotmpl`](./docs/gotmpl.md) | Generate files from Go templates and JSON data. |
 
-## Tools
+<a name="installation"></a>
 
-### [`crosslink`](./docs/crosslink.md)
+## 📦 Installation
 
-Adds local `replace` directives for dependencies between Go modules in one
-repository. It also removes unused replacements, manages `go.work`, and
-generates a dependency-aware order for `go mod tidy`.
+The tools require **Go 1.26.0 or newer**.
 
-### [`multimod`](./docs/multimod.md)
+### From a release
 
-Checks version configuration and prepares releases for sets of Go modules in
-one repository.
-
-### [`gotmpl`](./docs/gotmpl.md)
-
-Generates files from Go templates and JSON data.
-
-## Installation
-
-The tools require Go 1.26.0 or newer. Use the latest patch release of Go 1.26
-or 1.27 for development.
-
-Once the `cmd/` packages are released, install them from any directory.
+Install the tools from any directory.
 
 ```sh
 go install github.com/flc1125/go-build-tools/cmd/crosslink@latest
@@ -39,11 +41,9 @@ go install github.com/flc1125/go-build-tools/cmd/multimod@latest
 go install github.com/flc1125/go-build-tools/cmd/gotmpl@latest
 ```
 
-Use the tag of a published release in place of `@latest` to pin it. Go installs
-the executables in `GOBIN`, or in the first `GOPATH` entry's `bin` directory
-when `GOBIN` is empty.
-
-Add the installation directory to your `PATH`.
+Replace `@latest` with a published tag to pin the version. When upgrading from
+`v0.1.0`, add `cmd/` before the command name in your install scripts. The previous
+paths with `@latest` still select the `v0.1.0` submodules.
 
 ### Source installation
 
@@ -53,15 +53,26 @@ Install the current checkout from the repository root.
 go install ./cmd/...
 ```
 
-## Development
+Add `GOBIN` to your `PATH`. When `GOBIN` is empty, add the `bin` directory of the
+first `GOPATH` entry.
 
-Run the tests with `go test ./...` and the full checks with `make check`.
-CI checks Go 1.26 and 1.27 on Linux and Windows.
+<a name="development"></a>
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for development commands.
-See [RELEASING.md](./RELEASING.md) for this repository's release process.
+## 🧪 Development
 
-## License
+Use the latest patch release of Go 1.26 or 1.27 for development. CI tests both
+versions on Linux and Windows.
+
+- `go test ./...` runs the package tests.
+- `make check` also checks module metadata, lint, and versioned installation.
+
+See [Contributing](./CONTRIBUTING.md) for development commands, the
+[Changelog](./CHANGELOG.md) for release notes, and the [release process](./RELEASING.md)
+for publishing instructions.
+
+<a name="license"></a>
+
+## 📄 License
 
 This project is licensed under the [Apache License 2.0](./LICENSE).
 
