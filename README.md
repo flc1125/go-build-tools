@@ -2,7 +2,7 @@
 
 <img src="./internal/arts/logo.png" width="300" alt="Go gopher with a toolbox">
 
-# go-build-tools
+# Go Build Tools
 
 Reusable build tools for Go projects.
 
