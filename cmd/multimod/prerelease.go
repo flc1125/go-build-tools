@@ -11,19 +11,32 @@ import (
 )
 
 func init() {
+	rootCmd.AddCommand(newPrereleaseCommand())
+}
+
+func newPrereleaseCommand() *cobra.Command {
 	var moduleSetNames []string
-	var apply bool
+	var options prerelease.Options
 	cmd := &cobra.Command{
 		Use:   "prerelease",
-		Short: "Preview or apply module version updates",
-		Long: `Preview updates to module dependencies and version reference files.
-Use --apply to write the listed changes to the current working tree.`,
-		Args: cobra.NoArgs,
+		Short: "Prepare one local release branch and commit for the selected module sets",
+		Long: `Update module dependencies and version references, run go mod tidy and
+commit the changes on a new local branch using a temporary Git worktree.
+Start with a clean working tree, including a committed versions.yaml.
+
+Use --dry-run to preview the plan or --in-place to edit the current working
+tree without creating a branch or commit. Neither mode requires a clean tree.`,
+		Args:          cobra.NoArgs,
+		SilenceErrors: true, // The root command reports the returned error.
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return prerelease.Run(versioningFile, moduleSetNames, apply, cmd.OutOrStdout())
+			cmd.SilenceUsage = true
+			return prerelease.Run(versioningFile, moduleSetNames, options, cmd.OutOrStdout())
 		},
 	}
 	cmd.Flags().StringSliceVarP(&moduleSetNames, "module-set-names", "m", nil, "module sets to update (defaults to all sets)")
-	cmd.Flags().BoolVar(&apply, "apply", false, "write the planned changes")
-	rootCmd.AddCommand(cmd)
+	cmd.Flags().BoolVar(&options.DryRun, "dry-run", false, "preview updates without writing files or running go mod tidy")
+	cmd.Flags().BoolVar(&options.InPlace, "in-place", false, "update the current working tree without committing")
+	cmd.Flags().BoolVarP(&options.SkipGoModTidy, "skip-go-mod-tidy", "s", false, "skip go mod tidy")
+	cmd.MarkFlagsMutuallyExclusive("dry-run", "in-place")
+	return cmd
 }
