@@ -23,15 +23,27 @@ import (
 	"github.com/flc1125/go-build-tools/internal/repo"
 )
 
-// Run previews release changes and applies them only if requested.
-func Run(versioningFile string, moduleSetNames []string, apply bool, output io.Writer) error {
+// Options controls how to apply the plan. The default prepares a local branch.
+type Options struct {
+	DryRun        bool
+	InPlace       bool
+	SkipGoModTidy bool
+}
+
+// Run plans all selected sets together before writing any files.
+func Run(versioningFile string, moduleSetNames []string, opts Options, output io.Writer) error {
 	root, err := repo.FindRoot()
 	if err != nil {
 		return fmt.Errorf("find repository root: %w", err)
 	}
-	repository, err := git.PlainOpen(root)
+	repository, err := git.PlainOpenWithOptions(root, &git.PlainOpenOptions{EnableDotGitCommonDir: true})
 	if err != nil {
 		return fmt.Errorf("open repository %s: %w", root, err)
+	}
+	if !opts.DryRun && !opts.InPlace {
+		if err := shared.VerifyWorkingTreeClean(repository); err != nil {
+			return err
+		}
 	}
 	if len(moduleSetNames) == 0 {
 		moduleSetNames, err = shared.GetAllModuleSetNames(versioningFile, root)
@@ -39,87 +51,182 @@ func Run(versioningFile string, moduleSetNames []string, apply bool, output io.W
 			return err
 		}
 	}
-	changes, summary, err := plan(versioningFile, root, moduleSetNames, repository)
+	p, err := plan(versioningFile, root, moduleSetNames, repository)
 	if err != nil {
 		return err
 	}
-	if err := printPlan(output, root, summary, changes); err != nil {
+	if err := p.print(output); err != nil {
 		return err
 	}
-	if apply {
-		return fileedit.Apply(changes)
+	if opts.DryRun || len(p.changes) == 0 {
+		return nil
 	}
-	return nil
+	if opts.InPlace {
+		return p.apply(root, opts.SkipGoModTidy)
+	}
+	return p.prepareBranch(root, opts.SkipGoModTidy, output)
 }
 
-func plan(versioningFile, root string, names []string, repository *git.Repository) ([]fileedit.Change, []string, error) {
+// File paths are relative to the checkout so the same plan can be applied in
+// a separate worktree. Tagged sets appear only in the summary.
+type releasePlan struct {
+	summary []string
+	sets    []string
+	branch  string
+	changes []fileedit.Change
+	tidy    shared.ModulePathMap
+}
+
+func plan(versioningFile, root string, names []string, repository *git.Repository) (*releasePlan, error) {
 	var refs []shared.ModuleRef
 	var modFiles shared.ModulePathMap
-	summary := make([]string, 0, len(names))
+	result := &releasePlan{branch: "prerelease", tidy: make(shared.ModulePathMap)}
 	versionChanges := make(map[string]fileedit.Change)
 
-	for _, name := range names {
+	for i, name := range names {
+		if slices.Contains(names[:i], name) {
+			continue
+		}
 		p, err := newPrerelease(versioningFile, name, root)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		label := fmt.Sprintf("%s %s", name, p.ModSetVersion())
 		if err := p.CheckGitTagsAlreadyExist(repository); err != nil {
 			if _, tagged := errors.AsType[shared.ErrGitTagsAlreadyExist](err); tagged {
-				summary = append(summary, label+" (already tagged)")
+				result.summary = append(result.summary, label+" (already tagged)")
 				continue
 			}
-			return nil, nil, fmt.Errorf("check tags for %s: %w", label, err)
+			return nil, fmt.Errorf("check tags for %s: %w", label, err)
 		}
 
-		summary = append(summary, label)
+		result.summary = append(result.summary, label)
+		result.sets = append(result.sets, label)
+		result.branch += "_" + name + "_" + p.ModSetVersion()
 		modFiles = p.AllModPathMap
 		for _, path := range p.ModSetPaths() {
 			refs = append(refs, shared.ModuleRef{Path: path, Version: p.ModSetVersion()})
+			result.tidy[path] = modFiles[path]
 		}
 
 		changes, err := p.versionFileChanges()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		for _, change := range changes {
 			if previous, ok := versionChanges[change.Path]; ok && !bytes.Equal(previous.After, change.After) {
-				return nil, nil, fmt.Errorf("conflicting version changes for %s", change.Path)
+				return nil, fmt.Errorf("conflicting version changes for %s", change.Path)
 			}
 			versionChanges[change.Path] = change
 		}
 	}
 
-	changes, err := shared.GoModChanges(slices.Sorted(maps.Values(modFiles)), refs)
+	modChanges, err := shared.GoModChanges(slices.Sorted(maps.Values(modFiles)), refs)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	changes = append(changes, slices.Collect(maps.Values(versionChanges))...)
-	slices.SortFunc(changes, func(a, b fileedit.Change) int { return strings.Compare(a.Path, b.Path) })
-	return changes, summary, nil
+	for _, change := range modChanges {
+		if _, ok := versionChanges[change.Path]; ok {
+			return nil, fmt.Errorf("conflicting version changes for %s", change.Path)
+		}
+		versionChanges[change.Path] = change
+	}
+	if err := result.collectFiles(root, modFiles, versionChanges); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
-func printPlan(output io.Writer, root string, summary []string, changes []fileedit.Change) error {
-	var plan strings.Builder
-	for _, line := range summary {
-		fmt.Fprintf(&plan, "Module set %s\n", line)
-	}
-	if len(changes) == 0 {
-		plan.WriteString("No files to update.\n")
-	}
-	for _, change := range changes {
-		path, err := filepath.Rel(root, change.Path)
+func (p *releasePlan) collectFiles(root string, modFiles shared.ModulePathMap, files map[string]fileedit.Change) error {
+	// Include consumers of the selected modules, even outside the selected sets.
+	for path, file := range modFiles {
+		_, selected := p.tidy[path]
+		_, changed := files[string(file)]
+		if !selected && !changed {
+			continue
+		}
+		rel, err := relativePath(root, string(file))
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(&plan, "Update %s\n", filepath.ToSlash(path))
+		p.tidy[path] = shared.ModuleFilePath(rel)
+	}
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		change := files[path]
+		if bytes.Equal(change.Before, change.After) {
+			continue
+		}
+		rel, err := relativePath(root, path)
+		if err != nil {
+			return err
+		}
+		change.Path = rel
+		p.changes = append(p.changes, change)
+	}
+	return nil
+}
+
+// A path copied to another checkout must not resolve outside that checkout.
+func relativePath(root, path string) (string, error) {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsLocal(rel) {
+		return "", fmt.Errorf("path outside working tree: %s", path)
+	}
+	for part := range strings.SplitSeq(filepath.ToSlash(rel), "/") {
+		if strings.EqualFold(part, ".git") {
+			return "", fmt.Errorf("path inside Git metadata: %s", path)
+		}
+		root = filepath.Join(root, part)
+		info, err := os.Lstat(root)
+		if err != nil {
+			return "", err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("unexpected symlink in release path: %s", root)
+		}
+	}
+	return rel, nil
+}
+
+func (p *releasePlan) print(output io.Writer) error {
+	var plan strings.Builder
+	for _, line := range p.summary {
+		fmt.Fprintf(&plan, "Module set %s\n", line)
+	}
+	if len(p.changes) == 0 {
+		plan.WriteString("No files to update.\n")
+	}
+	for _, change := range p.changes {
+		fmt.Fprintf(&plan, "Update %s\n", filepath.ToSlash(change.Path))
 	}
 	_, err := io.WriteString(output, plan.String())
 	return err
 }
 
+func (p *releasePlan) apply(root string, skipTidy bool) error {
+	changes := slices.Clone(p.changes)
+	for i := range changes {
+		changes[i].Path = filepath.Join(root, changes[i].Path)
+	}
+	if err := fileedit.Apply(changes); err != nil {
+		return err
+	}
+	if skipTidy {
+		return nil
+	}
+	modules := make(shared.ModulePathMap, len(p.tidy))
+	for path, file := range p.tidy {
+		modules[path] = shared.ModuleFilePath(filepath.Join(root, string(file)))
+	}
+	return shared.RunGoModTidy(modules)
+}
+
 type prerelease struct {
 	shared.ModuleSetRelease
+	repoRoot string
 }
 
 func newPrerelease(versioningFile, name, root string) (prerelease, error) {
@@ -127,7 +234,7 @@ func newPrerelease(versioningFile, name, root string) (prerelease, error) {
 	if err != nil {
 		return prerelease{}, fmt.Errorf("prepare module set %s: %w", name, err)
 	}
-	return prerelease{release}, nil
+	return prerelease{release, root}, nil
 }
 
 func (p prerelease) versionFileChanges() ([]fileedit.Change, error) {
@@ -146,13 +253,15 @@ func (p prerelease) versionFileChanges() ([]fileedit.Change, error) {
 			refs = []string{fallback}
 		}
 		for _, ref := range refs {
+			if _, err := relativePath(p.repoRoot, ref); err != nil {
+				return nil, err
+			}
 			change, err := versionFileChange(ref, p.ModSetVersion())
 			if err != nil {
 				return nil, err
 			}
-			if !bytes.Equal(change.Before, change.After) {
-				changes = append(changes, change)
-			}
+			// Even an unchanged reference can conflict with another set's version.
+			changes = append(changes, change)
 		}
 	}
 	return changes, nil

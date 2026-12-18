@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking change** — `multimod prerelease` now runs `go mod tidy` and prepares one
+  local branch and commit for all selected module sets in a temporary Git
+  worktree. Use `--dry-run` to preview. Replace `--apply` with
+  `--in-place --skip-go-mod-tidy` to update files only.
+  See the [migration guide](./docs/multimod.md#prepare-a-release-branch).
+
 ## [0.2.0] - 2026-12-09
 
 ### Changed

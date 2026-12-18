@@ -68,37 +68,76 @@ of `v0` is unstable. Dependencies come from the `require` directives in
 
 ## Prepare a release branch
 
-1. Create a branch and update the intended version in `versions.yaml`.
+**Breaking change for v0.2.0 users.** A plain `multimod prerelease` now
+creates a local branch and commit. Add `--dry-run` to existing preview scripts.
+Replace `--apply` with `--in-place --skip-go-mod-tidy` to keep the old
+file-only behavior.
+
+Scripts upgrading from `v0.1.0` can keep `--skip-go-mod-tidy`. Omit
+`--all-module-sets` to select all sets. Replace
+`--commit-to-different-branch=false` with `--in-place` and commit the changes
+yourself.
+
+1. Update the intended versions in `versions.yaml`. Check the configuration
+   and preview the selected module sets and files.
 
    ```sh
-   git switch -c release/prepare-<new-version>
    multimod verify
+   multimod prerelease --dry-run -m app
    ```
 
-2. Preview the affected files.
+2. Commit the version configuration on your base branch and start from a
+   clean working tree. Run the command with Git and Go on your path and a
+   Git identity configured for commits.
 
    ```sh
-   multimod prerelease --module-set-names <set-name>
+   multimod prerelease -m app
    ```
 
-3. Apply the version updates to the current working tree.
+3. Review the branch and commit printed by the command. For the example
+   above, inspect the changes with the following command.
 
    ```sh
-   multimod prerelease --module-set-names <set-name> --apply
-   git diff
+   git diff HEAD...prerelease_app_v0.2.0
    ```
 
-4. Run the target repository's dependency and test checks. Commit the changes
-   on your preparation branch and merge it through your normal review process.
+4. Test the preparation branch and merge it through your normal review
+   process. The command never pushes, opens a pull request or creates tags.
 
-Omit `--module-set-names` to preview all module sets. The command lists the
-selected versions and files. `--apply` updates matching dependency requirements
-and version reference files. Run `go mod tidy` as a separate step using the target
-repository's development workflow.
+Omit `-m` (`--module-set-names`) to select all sets in alphabetical order.
+Use `-m stable,experimental` to prepare both sets in one commit on a single
+branch such as `prerelease_stable_v1.5.0_experimental_v0.8.0`. Run the command
+separately for each set if you want separate branches.
 
-When migrating scripts from `v0.1.0`, remove `--all-module-sets`,
-`--skip-go-mod-tidy`, and `--commit-to-different-branch` from `prerelease`
-invocations. Follow the branch, apply, and commit steps above in the script.
+The command skips sets with all their local release tags and stops if only
+some tags exist for a set. It updates version references and matching
+`require` directives across the repository. Keep version references inside
+the repository and avoid symbolic links in their paths.
+
+When there are updates, the command runs `go mod tidy` once in each selected,
+untagged module and in any other module whose requirements changed.
+Use `-s` (`--skip-go-mod-tidy`) to skip this step.
+
+By default, preparation happens in a temporary Git worktree. An existing
+target branch stops the command before it writes files. A failed update,
+tidy or commit leaves the original checkout intact. If there are no changes,
+the command exits successfully without creating a branch or an empty commit.
+
+### Preview or edit the current working tree
+
+Both modes below allow uncommitted changes. Choose one mode per invocation.
+
+- `--dry-run` prints the planned versions and file paths. It skips all writes
+  and does not run or predict the effects of `go mod tidy`.
+- `--in-place` writes the changes and runs tidy in the current working tree
+  without staging or committing files. If a step fails, review any changes
+  already written. Use this mode to commit `versions.yaml` together with
+  the updates yourself.
+
+```sh
+multimod prerelease --in-place -m app
+git diff
+```
 
 ## Preview and create release tags
 

@@ -498,7 +498,7 @@ func TestUpdateAllGoModFiles(t *testing.T) {
 	}
 }
 
-func TestPreviewAndApply(t *testing.T) {
+func TestDryRunAndInPlace(t *testing.T) {
 	dir := filepath.Join(testDataDir, "update_all")
 	vFile := filepath.Join(dir, "versions.yaml")
 
@@ -559,14 +559,14 @@ func TestPreviewAndApply(t *testing.T) {
 
 	require.NoError(t, sharedtest.WriteTempFiles(modFiles))
 	var preview bytes.Buffer
-	require.NoError(t, Run(vFile, nil, false, &preview))
+	require.NoError(t, Run(vFile, nil, Options{DryRun: true}, &preview))
 	require.Contains(t, preview.String(), "Update go.mod")
 	for path, original := range modFiles {
 		actual, err := os.ReadFile(path)
 		require.NoError(t, err)
 		assert.Equal(t, original, actual)
 	}
-	require.NoError(t, Run(vFile, nil, true, io.Discard))
+	require.NoError(t, Run(vFile, nil, Options{InPlace: true, SkipGoModTidy: true}, io.Discard))
 
 	expected := map[string][]byte{
 		filepath.Join("test", "test1", "go.mod"): []byte("module go.opentelemetry.io/all/test/test1\n\n" +
