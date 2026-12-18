@@ -7,13 +7,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Changed
 
-- **Breaking change** — `multimod prerelease` now runs `go mod tidy` and prepares one
-  local branch and commit for all selected module sets in a temporary Git
-  worktree. Use `--dry-run` to preview. Replace `--apply` with
-  `--in-place --skip-go-mod-tidy` to update files only.
+- **Breaking change** — `multimod prerelease` now requires a clean working tree
+  by default. It runs `go mod tidy` in a temporary Git worktree and creates
+  one local branch and commit for all selected module sets. Use `--dry-run`
+  to preview. Replace `--apply` with `--in-place --skip-go-mod-tidy` to update
+  files only.
   See the [migration guide](./docs/multimod.md#prepare-a-release-branch).
+  ([#37](https://github.com/flc1125/go-build-tools/pull/37))
+- Update `go-git` to v5.19.5 and refresh `golang.org/x` dependencies.
+  ([#35](https://github.com/flc1125/go-build-tools/pull/35),
+  [#36](https://github.com/flc1125/go-build-tools/pull/36))
 
 ## [0.2.0] - 2026-12-09
 
@@ -95,6 +102,7 @@ Initial release of `go-build-tools`.
 - Keep dependent module metadata tidy after automated dependency updates.
   ([#19](https://github.com/flc1125/go-build-tools/pull/19))
 
-[unreleased]: https://github.com/flc1125/go-build-tools/compare/v0.2.0...HEAD
+[unreleased]: https://github.com/flc1125/go-build-tools/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/flc1125/go-build-tools/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/flc1125/go-build-tools/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/flc1125/go-build-tools/releases/tag/v0.1.0
