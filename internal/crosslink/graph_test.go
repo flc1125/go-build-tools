@@ -11,6 +11,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestInModuleNamespace(t *testing.T) {
+	for _, tt := range []struct {
+		root string
+		path string
+		want bool
+	}{
+		{"example.com/mono/v4", "example.com/mono/v4", true},
+		{"example.com/mono/v4", "example.com/mono/v4/lib", true},
+		{"example.com/mono/v4", "example.com/mono/cache/redis/v4", true},
+		{"example.com/mono/v2", "example.com/mono/lib", true},
+		{"example.com/mono/v12", "example.com/mono/lib/v3", true},
+		{"example.com/mono/v4", "example.com/mono-extra/lib/v4", false},
+		{"example.com/mono/v4/app", "example.com/mono/lib/v4", false},
+		{"example.com/mono/v0", "example.com/mono/lib", false},
+		{"example.com/mono/v1", "example.com/mono/lib", false},
+		{"example.com/mono/v04", "example.com/mono/lib", false},
+		{"example.com/mono/v4.1", "example.com/mono/lib", false},
+		{"gopkg.in/mono.v4", "gopkg.in/mono/lib", false},
+	} {
+		assert.Equal(t, tt.want, inModuleNamespace(tt.path, tt.root), "path %q, root %q", tt.path, tt.root)
+	}
+}
+
 func TestBuildDependencyGraph(t *testing.T) {
 	tests := []struct {
 		testName string

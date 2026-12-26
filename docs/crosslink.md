@@ -23,10 +23,6 @@ replacements unless you specify `--prune`.
 Commit or save your existing changes before you run a command that changes
 files. Review `git diff` after the command finishes.
 
-The root module defines the namespace for dependency replacements. For example,
-`example.com/project/library` belongs to the `example.com/project` namespace.
-New replacements use local paths without module versions.
-
 ## Root directory
 
 `--root` selects the directory to scan. All commands accept this flag.
@@ -36,6 +32,27 @@ for a Git repository. It returns an error if it cannot find one.
 
 The default command, `prune`, and `tidylist` require a `go.mod` file in the root
 directory. `work` scans the selected directory for Go modules.
+
+### Module paths and major versions
+
+`crosslink`, `prune`, and `tidylist` use the root module path to identify
+modules in the repository. If the path ends in a Go major version suffix
+such as `/v2` or `/v4`, they drop that suffix when matching the namespace.
+No extra flags are needed.
+
+For example, a root module named `example.com/project/v4` uses the namespace
+`example.com/project`. It includes `example.com/project/cache/v4` and
+`example.com/project/codec/v2`. It excludes `example.com/project-extra/v4`.
+Only a final `/vN` with N at least 2 qualifies. Paths ending in `/v1` or
+using the `gopkg.in` form `.vN` keep their original namespace.
+
+New replacements keep the full module path and point to a local directory
+without a version number. If the root requires `example.com/project/cache/v4`
+and its module file is at `cache/go.mod`, `crosslink` adds the following directive.
+
+```go
+replace example.com/project/cache/v4 => ./cache
+```
 
 ## Add local replacements
 
@@ -80,6 +97,10 @@ crosslink --root=. --prune
 Pruning only removes replacements within the root module namespace. It keeps
 replacements for direct and transitive dependencies. It also keeps
 replacements outside that namespace.
+
+For a versioned root, pruning covers the entire
+[module namespace](#module-paths-and-major-versions), including modules with
+other major versions. Use `--exclude` to protect a specific replacement.
 
 ## Exclude replacements or skip files
 

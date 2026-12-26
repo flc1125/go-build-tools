@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 )
 
 // Creates a dependency graph for all intra-repository go.mod files. Only adds
@@ -55,7 +56,7 @@ func buildDependencyGraph(rc RunConfig, rootModulePath string) (map[string]*modu
 		// 1. They exist within the set of go.mod files discovered during the filepath walk
 		//		- This prevents unnecessary or erroneous replace statements from being added.
 		//		- Crosslink will not make an assumption that a module exists even though it falls under the module path.
-		// 2. They fall under the module path of the root module
+		// 2. They fall under the root module namespace.
 		// 3. They are not the same module that we are currently working with.
 		for _, req := range modContents.Require {
 			if _, existsInPath := moduleMap[req.Mod.Path]; inModuleNamespace(req.Mod.Path, rootModulePath) &&
@@ -93,5 +94,9 @@ func buildDependencyGraph(rc RunConfig, rootModulePath string) (map[string]*modu
 }
 
 func inModuleNamespace(path, root string) bool {
+	// A root like example.com/mono/v4 can have siblings such as example.com/mono/cache/v4.
+	if prefix, major, ok := module.SplitPathVersion(root); ok && strings.HasPrefix(major, "/v") {
+		root = prefix
+	}
 	return path == root || strings.HasPrefix(path, root+"/")
 }
