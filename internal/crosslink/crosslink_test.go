@@ -173,6 +173,50 @@ func TestCrosslinkUsesModuleDirectory(t *testing.T) {
 	assert.Equal(t, output, actual)
 }
 
+func TestCrosslinkVersionedRoot(t *testing.T) {
+	config := DefaultRunConfig()
+	config.RootPath = t.TempDir()
+	writeModule := func(dir, contents string) string {
+		t.Helper()
+		path := filepath.Join(config.RootPath, dir, "go.mod")
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte(contents), 0o600))
+		return path
+	}
+	root := writeModule(".", `module example.com/mono/v4
+
+require example.com/mono/cache/redis/v4 v4.0.0
+
+replace example.com/mono/unused/v4 => ./unused
+replace example.com/mono-extra/lib/v4 => ../lib
+`)
+	redis := writeModule("cache/redis", `module example.com/mono/cache/redis/v4
+
+require example.com/mono/cache/v4 v4.0.0
+`)
+	writeModule("cache", "module example.com/mono/cache/v4\n")
+	writeModule("external", "module example.com/mono-extra/lib/v4\n")
+
+	config.Prune = true
+	require.NoError(t, Crosslink(config))
+	output, err := os.ReadFile(root)
+	require.NoError(t, err)
+	assert.Contains(t, string(output), "example.com/mono/cache/redis/v4 => ./cache/redis\n")
+	assert.Contains(t, string(output), "example.com/mono/cache/v4 => ./cache\n")
+	assert.NotContains(t, string(output), "example.com/mono/unused/v4")
+	assert.Contains(t, string(output), "example.com/mono-extra/lib/v4 => ../lib")
+	nested, err := os.ReadFile(redis)
+	require.NoError(t, err)
+	assert.Contains(t, string(nested), "example.com/mono/cache/v4 => ../\n")
+
+	schedule := filepath.Join(config.RootPath, "schedule.txt")
+	config.Validate = true
+	require.NoError(t, TidyList(config, schedule))
+	order, err := os.ReadFile(schedule)
+	require.NoError(t, err)
+	assert.Equal(t, "cache\ncache/redis\n.", string(order))
+}
+
 func TestCrosslinkReportsInvalidModuleBeforeWriting(t *testing.T) {
 	root := t.TempDir()
 	libFile := filepath.Join(root, "lib", "go.mod")

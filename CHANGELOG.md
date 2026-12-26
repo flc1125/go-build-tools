@@ -7,6 +7,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix `crosslink`, `prune`, and `tidylist` skipping sibling modules such as
+  `example.com/project/cache/v4` when the root is `example.com/project/v4`.
+  Pruning now covers the [shared module namespace](./docs/crosslink.md#module-paths-and-major-versions).
+
 ## [0.3.0] - 2026-12-18
 
 ### Changed
